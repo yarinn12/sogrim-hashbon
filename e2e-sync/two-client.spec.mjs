@@ -735,12 +735,11 @@ test('a queued new expense survives a denied retry, restart and stale peer refre
   let stale;
   try {
     f.cloudUnavailable(0, true);
-    await sender.locator(`[data-action="show-expense-form"][data-event-id="${eventId}"]`).first().click();
-    await sender.locator('[data-action="expense-total"]').fill('29');
-    await sender.locator('[data-action="expense-step-next"]').click();
-    await sender.locator('[data-action="expense-name"]').fill(name);
-    for (let step = 0; step < 3; step++) await sender.locator('[data-action="expense-step-next"]').click();
-    await sender.locator('[data-action="save-expense"]').click();
+    // The first write to the outbox precedes the cloud attempt. Reconnect only
+    // once that attempt has completed offline and the app has queued a retry.
+    const queuedForRetry = sender.waitForEvent('console', message =>
+      message.type() === 'info' && message.text().startsWith('[sync] State save queued for retry'));
+    await Promise.all([queuedForRetry, newExpense(sender, name, '29')]);
     await expect.poll(pending).not.toBeNull();
     const queued = (await pending()).events.find(event => event.id === eventId).expenses.filter(expense => expense.name === name);
     expect(queued).toHaveLength(1);
