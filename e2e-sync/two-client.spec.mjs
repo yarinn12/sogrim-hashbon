@@ -721,6 +721,115 @@ test('home clears a rejected save whose expense is already confirmed in both sna
   }
 });
 
+test('a queued new expense survives a denied retry, restart and stale peer refresh until one server acknowledgement', async ({}, testInfo) => {
+  const f = await fixture(testInfo);
+  const [sender, peer] = f.pages;
+  const name = 'הוצאה ממתינה אחרי דחייה';
+  const peerRow = peer.locator('.expense-row').filter({ hasText: name });
+  const pending = () => sender.evaluate(spaceId => {
+    const raw = localStorage.getItem(`settle-friends-pending-sync:${spaceId}`);
+    return raw ? JSON.parse(raw) : null;
+  }, f.personal[0].id);
+  const sharedWrite = response => new URL(response.url()).pathname.endsWith('/update_shared_event_snapshot') &&
+    response.request().method() === 'POST';
+  let stale;
+  try {
+    f.cloudUnavailable(0, true);
+    await sender.locator(`[data-action="show-expense-form"][data-event-id="${eventId}"]`).first().click();
+    await sender.locator('[data-action="expense-total"]').fill('29');
+    await sender.locator('[data-action="expense-step-next"]').click();
+    await sender.locator('[data-action="expense-name"]').fill(name);
+    for (let step = 0; step < 3; step++) await sender.locator('[data-action="expense-step-next"]').click();
+    await sender.locator('[data-action="save-expense"]').click();
+    await expect.poll(pending).not.toBeNull();
+    const queued = (await pending()).events.find(event => event.id === eventId).expenses.filter(expense => expense.name === name);
+    expect(queued).toHaveLength(1);
+    const expense = queued[0];
+    expect((await pending()).events.find(event => event.id === eventId).expenses).toEqual([expense]);
+    expect(expense.total).toBe(2900);
+    expect(expense.sharedByParticipantIds).toEqual(expect.arrayContaining(f.canonical.state.events[0].participantIds));
+    expect(f.canonical.state.events[0].expenses).toHaveLength(0);
+    await expect(peerRow).toHaveCount(0);
+
+    // The first save was accepted into the durable outbox. Its later cloud
+    // retry receives a real 403 from the synthetic RPC, without bypassing it.
+    f.failSharedWrites(0, 403);
+    const denial = sender.waitForResponse(response => sharedWrite(response) && response.status() === 403);
+    f.cloudUnavailable(0, false);
+    await sender.evaluate(() => window.dispatchEvent(new Event('online')));
+    const deniedResponse = await denial;
+    expect((await deniedResponse.json()).code).toBe('42501');
+    const deniedBody = deniedResponse.request().postDataJSON();
+    expect(deniedBody.p_snapshot_id).toBe(sharedId);
+    expect(deniedBody.p_state.events[0].expenses).toEqual([expense]);
+    expect((await pending()).events.find(event => event.id === eventId).expenses).toEqual([expense]);
+    expect(f.canonical.state.events[0].expenses).toHaveLength(0);
+    await expect(peerRow).toHaveCount(0);
+
+    await sender.locator('[data-nav-destination="home"]').click();
+    const warning = sender.locator('[data-sync-account-summary]');
+    await expect(warning.locator('.sync-pending-heading')).toHaveText('השמירה לא הושלמה');
+    await f.reloadClient(0);
+    await expect(sender.locator('[data-screen-kind="home"]')).toBeVisible();
+    await expect(sender.locator('[data-sync-account-summary] .sync-pending-heading')).toHaveText('השמירה לא הושלמה');
+    expect((await pending()).events.find(event => event.id === eventId).expenses).toEqual([expense]);
+
+    await peer.waitForLoadState('networkidle');
+    const oldVersion = f.canonical.updated_at;
+    const peerWrites = f.writes.filter(write => write.client === 1).length;
+    stale = f.holdNextMembershipRead(1);
+    await peer.evaluate(() => window.dispatchEvent(new Event('settle-friends:native-resume')));
+    await expect.poll(() => stale.arrived).toBe(true);
+
+    f.failSharedWrites(0, null);
+    const acknowledgement = sender.waitForResponse(response => sharedWrite(response) && response.status() === 200);
+    await sender.locator('[data-sync-account-summary] [data-sync-pending-notice] > summary').click();
+    await expect(sender.locator('[data-sync-account-summary] [data-sync-retry]')).toBeVisible();
+    await sender.locator('[data-sync-account-summary] [data-sync-retry]').click();
+    const acceptedResponse = await acknowledgement;
+    const receipt = await acceptedResponse.json();
+    expect(receipt.status).toBe('updated');
+    expect(receipt.updatedAt).toBe(f.canonical.updated_at);
+    const acceptedBody = acceptedResponse.request().postDataJSON();
+    expect(acceptedBody.p_snapshot_id).toBe(sharedId);
+    expect(acceptedBody.p_state.events[0].expenses).toEqual([expense]);
+    await expect.poll(pending).toBeNull();
+    await expect(sender.locator('[data-sync-account-summary]')).toBeHidden();
+    await expect.poll(() => f.personal[0].state.events[0].expenses)
+      .toEqual([expense]);
+    expect(f.canonical.state.events[0].expenses).toEqual([expense]);
+    expect(f.writes.filter(write => write.client === 0 && write.event.expenses.some(item => item.id === expense.id)))
+      .toHaveLength(1);
+    await expect(peerRow).toHaveCount(1);
+
+    const staleResponse = peer.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/app_snapshots') && response.request().method() === 'GET' &&
+        url.searchParams.has('snapshot_kind');
+    });
+    stale.release();
+    const staleRows = await (await staleResponse).json();
+    expect(staleRows.find(snapshot => snapshot.id === sharedId)?.updated_at).toBe(oldVersion);
+    await peer.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/app_snapshots') && response.request().method() === 'GET' &&
+        url.searchParams.get('id') === `eq.${sharedId}`;
+    });
+    await expect(peerRow).toHaveCount(1);
+    expect((await storedEvent(peer, f.personal[1].id)).expenses).toEqual([expense]);
+    expect(f.canonical.state.events[0].expenses).toEqual([expense]);
+    expect(f.personal[0].state.events[0].expenses).toEqual([expense]);
+    expect(f.writes.filter(write => write.client === 1)).toHaveLength(peerWrites);
+    expect(f.errors).toEqual([]);
+    expect(f.unexpectedWrites).toEqual([]);
+  } finally {
+    f.failSharedWrites(0, null);
+    f.cloudUnavailable(0, false);
+    stale?.release();
+    await f.close();
+  }
+});
+
 for (const sender of [0,1]) {
   for (const failure of ['delivery','offline-save']) {
     test(`notification survives ${failure} and sender ${sender} restart before reaching the other account once`, async ({},testInfo)=>{
