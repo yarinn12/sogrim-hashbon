@@ -20997,6 +20997,11 @@ async function openInboxNotification({ notificationId, eventId, view }) {
     joinEventDraft = { link: item.actionUrl, error: "" };
     notice = "";
     await joinExistingEventFromDraft();
+    if (joinEventDraft?.error) {
+      notice = joinEventDraft.error;
+      render();
+      return;
+    }
   }
 
   const event = getEvent(destination.eventId);
