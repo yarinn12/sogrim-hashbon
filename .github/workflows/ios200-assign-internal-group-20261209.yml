@@ -1,0 +1,40 @@
+name: Assign iOS 4.59 (200) to the existing internal TestFlight group
+
+on:
+  push:
+    branches: [codex/testflight-459-200-internal-group-20261209]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  assign:
+    if: >-
+      github.repository == 'yarinn12/sogrim-hashbon' &&
+      github.ref == 'refs/heads/codex/testflight-459-200-internal-group-20261209' &&
+      github.event.created && !github.event.deleted && !github.event.forced &&
+      github.run_number == 1 && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Test group assignment and the App Store Connect client
+        run: node --test tests/ios200InternalTestFlight.test.mjs tests/appStoreRelease.test.mjs
+
+      - name: Assign and verify the uploaded internal build
+        run: node scripts/assign-ios200-internal-testflight.mjs
+        env:
+          APPSTORE_ISSUER_ID: ${{ vars.APPSTORE_ISSUER_ID }}
+          APPSTORE_API_KEY_ID: ${{ vars.APPSTORE_API_KEY_ID }}
+          APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
