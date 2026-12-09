@@ -1,8 +1,8 @@
-name: iOS 4.59 (200) Internal TestFlight Retry
+name: iOS 4.59 (200) Internal TestFlight Paged CI
 
 on:
   push:
-    branches: [codex/testflight-459-200-retry-20261209]
+    branches: [codex/testflight-459-200-paged-20261209]
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
   build-and-upload:
     if: >-
       github.repository == 'yarinn12/sogrim-hashbon' &&
-      github.ref == 'refs/heads/codex/testflight-459-200-retry-20261209' &&
+      github.ref == 'refs/heads/codex/testflight-459-200-paged-20261209' &&
       github.event.created && !github.event.deleted && !github.event.forced &&
       github.run_number == 1 && github.run_attempt == 1
     runs-on: macos-26
@@ -68,9 +68,10 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
+          cmp -s scripts/lib/release-ci-policy.mjs "$GITHUB_WORKSPACE/tools/scripts/lib/release-ci-policy.mjs"
           verification_log="$RUNNER_TEMP/release-ci-verification.log"
           for attempt in 1 2 3; do
-            if node scripts/verify-release-ci.mjs --sha "$SOURCE_SHA" --candidate-branch "$SOURCE_BRANCH" > "$verification_log" 2>&1; then
+            if node "$GITHUB_WORKSPACE/tools/scripts/verify-release-ci.mjs" --sha "$SOURCE_SHA" --candidate-branch "$SOURCE_BRANCH" > "$verification_log" 2>&1; then
               cat "$verification_log"
               break
             fi
