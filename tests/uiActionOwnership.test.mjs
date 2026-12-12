@@ -39,7 +39,7 @@ function harness() {
     publishEventActivityAfterSave: () => {}, emitProductMetric: () => {}, clearRememberedExpenseDraft: () => {},
     expenseDialogRewindSteps: () => 1, closeDialogWithHistory: () => closures.push(true),
     cloneNavigationValue: structuredClone, activateDialog: () => {}, syncSettlementCloseConfirmation: () => {},
-    rememberDialogReturnFocus: () => {}, requestAnimationFrame: callback => callback(), app: { querySelector: () => null },
+    playTransferReceiptCelebration: () => {}, rememberDialogReturnFocus: () => {}, requestAnimationFrame: callback => callback(), app: { querySelector: () => null },
     buildQuickItemExpenses: () => ({ expenses: [{ id: "quick-a", name: "Quick", total: 100,
       payers: [{ participantId: "account-a", amount: 100 }], sharedByParticipantIds: ["account-a"],
       updatedAt: "2026-09-09T00:00:00.000Z" }] }),

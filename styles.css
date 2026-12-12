@@ -4229,3 +4229,23 @@ html body .status-chip.is-warn {
     animation: none;
   }
 }
+
+/* A single acknowledged receipt: quiet forest-green check and brass sparks. */
+.payment-receipt-feedback {position:fixed;inset:0;z-index:10000;overflow:hidden;pointer-events:none;contain:strict;}
+.payment-receipt-origin {position:absolute;left:var(--receipt-x);top:var(--receipt-y);width:0;height:0;pointer-events:none;}
+.payment-receipt-ring {position:absolute;width:84px;height:84px;left:-42px;top:-42px;border:1.5px solid #76b39a;border-radius:50%;animation:receipt-ring 840ms cubic-bezier(.2,0,0,1) both;}
+.payment-receipt-check {position:absolute;display:grid;place-items:center;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;color:#fff;background:#174f43;box-shadow:0 4px 14px rgb(23 79 67 / 16%);animation:receipt-check 1050ms cubic-bezier(.2,0,0,1) both;}
+.payment-receipt-check svg {width:24px;height:24px;}
+.payment-receipt-feedback.is-completion .payment-receipt-check {display:none;}
+.payment-receipt-spark {position:absolute;left:-2px;top:-4px;width:4px;height:8px;border-radius:2px;background:#b9924f;animation:receipt-spark 980ms var(--ray-delay) cubic-bezier(.16,.65,.3,1) both;}
+.payment-receipt-spark:nth-child(3n) {background:#217b5c;}
+.payment-receipt-spark:nth-child(3n + 1) {background:#9ac8b4;height:5px;}
+@keyframes receipt-ring {0%{opacity:0;transform:scale(.35)}18%{opacity:.6}100%{opacity:0;transform:scale(1.25)}}
+@keyframes receipt-check {0%{opacity:0;transform:scale(.25);filter:blur(4px)}24%,72%{opacity:1;transform:scale(1);filter:blur(0)}100%{opacity:0;transform:scale(1);filter:blur(0)}}
+@keyframes receipt-spark {0%{opacity:0;transform:rotate(var(--ray-angle)) translateY(-12px) scale(.5)}14%{opacity:1}100%{opacity:0;transform:rotate(var(--ray-angle)) translateY(calc(-1 * var(--ray-distance))) scale(.65)}}
+html.accessibility-reduced-motion .payment-receipt-feedback {display:none;}
+@media (prefers-reduced-motion:reduce) {.payment-receipt-feedback {display:none;}}
+@media (forced-colors:active) {.payment-receipt-spark {background:CanvasText;}.payment-receipt-check {background:Highlight;color:HighlightText;}}
+
+.payment-receipt-feedback.is-completion .payment-receipt-ring {width:56px;height:56px;left:-28px;top:-28px;}
+.payment-receipt-feedback.is-completion .payment-receipt-spark {--ray-distance:42px!important;}

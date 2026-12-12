@@ -15,7 +15,7 @@ function extract(name, optional = false) {
 }
 const clone = value => JSON.parse(JSON.stringify(value));
 function harness(status = "pending", count = 1) {
-  const writes = [], renders = [], dialogs = [];
+  const writes = [], renders = [], dialogs = [], receiptEffects = [];
   let activity = 0;
   const context = vm.createContext({
     state: { currentParticipantId: "account-a", events: [{ id: "event-a", activityLog: [],
@@ -29,6 +29,7 @@ function harness(status = "pending", count = 1) {
     screen: {name: "settlement", eventId: "event-a"}, notice: "", settlementCelebration: null,
     transferStatusRequestVersions: new Map(), updateTransferStatus, rollbackTransferStatusChanges,
     saveFailureMessage, cloneNavigationValue: structuredClone,
+    playTransferReceiptCelebration: (_root, id) => receiptEffects.push(id),
     getEvent: id => context.state.events.find(event => event.id === id),
     canCurrentParticipantUpdateTransfer: () => true,
     recordEventActivity: (_id, kind, details, occurredAt) => {
@@ -50,7 +51,7 @@ function harness(status = "pending", count = 1) {
   for (const name of ["captureFriendAccountContext", "beginTransferStatusRequest", "finishTransferStatusRequest",
     "markTransferPaid", "markTransferPending", "markTransfersPending"])
     vm.runInContext(extract(name, name.endsWith("TransferStatusRequest")), context);
-  return {context, writes, renders, dialogs,
+  return {context, writes, renders, dialogs, receiptEffects,
     pay: (i = 0) => context.markTransferPaid(`transfer-${i}`),
     undo: (indices = [0]) => context.markTransfersPending(indices.map(i => `transfer-${i}`)),
     transfer: (i = 0) => context.state.events[0].transfers[i],
@@ -154,4 +155,23 @@ test("a durably queued payment remains paid and a confirmed current payment stil
     assert.equal(h.writes.length, 1);
     assert.equal(h.dialogs.length, 1);
   }
+});
+
+for (const count of [1,2]) test(`receipt effect waits for the final successful ACK with ${count} pending transfers`, async () => {
+ const h=harness("pending",count),request=h.pay();
+ assert.equal(h.writes[0].state.events[0].transfers[0].status,"paid");
+ assert.deepEqual(h.receiptEffects,[],"optimistic status is not an ACK");
+ h.writes[0].resolve({ok:true});await request;
+ assert.deepEqual(h.receiptEffects,["transfer-0"]);
+ await h.pay();assert.equal(h.writes.length,1);assert.equal(h.receiptEffects.length,1);
+});
+for (const result of [{ok:false},{ok:false,pending:true},{ok:true,pending:true}]) test(`receipt effect never confirms failure or queued state ${JSON.stringify(result)}`,async()=>{
+ const h=harness(),request=h.pay();h.writes[0].resolve(result);await request;assert.deepEqual(h.receiptEffects,[]);
+});
+test("receipt effect belongs to the receiver and the current request only",async()=>{
+ for(const change of [h=>h.newSession(),h=>{h.context.screen={name:"home"}},h=>h.peerStatus("paid"),h=>{h.context.state.currentParticipantId="account-b"}]){
+  const h=harness(),request=h.pay();change(h);h.writes[0].resolve({ok:true});await request;assert.deepEqual(h.receiptEffects,[]);
+ }
+ const sender=harness();sender.context.state.events[0].transfers[0].fromParticipantId="account-a";sender.context.state.events[0].transfers[0].toParticipantId="account-b";
+ const request=sender.pay();sender.writes[0].resolve({ok:true});await request;assert.deepEqual(sender.receiptEffects,[]);
 });

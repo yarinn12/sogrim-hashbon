@@ -36,7 +36,7 @@ import { renderFeedbackPageView } from "./ui/feedbackPagePresentation.mjs";
 import {renderProfileIdentitySummaryView} from "./ui/profileIdentityPresentation.mjs";
 import {renderFriendRequestsPanelView, renderFriendRequestSectionView, renderPendingFriendRowView} from "./ui/friendRequestsPresentation.mjs";
 import {renderFriendInvitationView} from "./ui/friendInvitationPresentation.mjs";
-import {renderSettlementCompletionView} from "./ui/settlementCompletionPresentation.mjs";
+import {renderSettlementCompletionView, playTransferReceiptCelebration} from "./ui/settlementCompletionPresentation.mjs";
 import {renderClosedSettlementHeroView, renderClosedSettlementShareActionsView, captureClosedSettlementDisclosureState, restoreClosedSettlementDisclosureState} from "./ui/closedSettlementPresentation.mjs";
 import {renderSettlementCloseConfirmationView} from "./ui/settlementClosePresentation.mjs";
 import {expenseFormHeading, expenseFormBackLabel, renderExpenseDateFieldView, openExpenseDatePicker, syncExpenseDateCaption, expenseDatePickerOwnsEscape, renderExpenseNotesView, renderExpenseDeletionContextView} from "./ui/expenseFormPresentation.mjs";
@@ -20450,6 +20450,9 @@ async function markTransferPaid(transferId, trigger) {
   } else {
     notice = "ההעברה סומנה כשולמה. אפשר לבטל את הסימון מאותה שורה.";
     render();
+  }
+  if (result?.ok && !result?.pending && transfer.toParticipantId === state.currentParticipantId) {
+    playTransferReceiptCelebration(app, transferId);
   }
   return result;
 }
