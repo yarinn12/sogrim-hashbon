@@ -516,7 +516,7 @@ jobs:
   cross-platform-shard-1:
     needs: [unit, ios-native]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -551,6 +551,7 @@ jobs:
       - name: Install desktop comparison engines
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Run first half of cross-platform QA
+        timeout-minutes: 30
         run: |
           mkdir -p qa-cross-platform-shard
           PLAYWRIGHT_JSON_OUTPUT_FILE="$PWD/qa-cross-platform-shard/results.json" \
@@ -572,7 +573,7 @@ jobs:
   cross-platform-shard-2:
     needs: [unit, ios-native]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -607,6 +608,7 @@ jobs:
       - name: Install desktop comparison engines
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Run second half of cross-platform QA
+        timeout-minutes: 30
         run: |
           mkdir -p qa-cross-platform-shard
           PLAYWRIGHT_JSON_OUTPUT_FILE="$PWD/qa-cross-platform-shard/results.json" \

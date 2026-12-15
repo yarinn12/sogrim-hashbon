@@ -15,7 +15,8 @@ test("cross-platform capacity partitions all cases into sixteen bounded single-w
   for (const group of [1, 2]) {
     const block = job(`cross-platform-shard-${group}`);
     assert.ok(block, `missing cross-platform shard group ${group}`);
-    assert.match(block, /timeout-minutes: 30/);
+    assert.match(block, /^    timeout-minutes: 45\r?$/m);
+    assert.match(block, /^      - name: Run (?:first|second) half of cross-platform QA\r?\n        timeout-minutes: 30\r?$/m);
     const expected = Array.from({length:8}, (_, i) => i + (group === 1 ? 1 : 9));
     const matrix = block.match(/shard: \[([^\]]+)\]/);
     assert.ok(matrix, 'a fixed matrix is required to bound each owned browser process');
