@@ -170,13 +170,47 @@ export async function openRenderedHome(page, { path = '/', readyTimeoutMs = 8_00
         console.warn('QA home readiness: browser-side waiter timed out after timely rendered-home verification');
         verifiedHomeAtTimeout = true;
       }
+      if (!verifiedHomeAtTimeout) {
+        const eligibilityDeadline = Date.now() + readyTimeoutMs;
+        const home = page.locator('.screen[data-screen-kind="home"]');
+        try {
+          await Promise.race([expect(home).toBeVisible({ timeout: readyTimeoutMs }), navigationFailure]);
+        } catch (error) {
+          if (navigationError || !String(error?.message).includes('toBeVisible() failed')) {
+            throw navigationError ?? error;
+          }
+
+          // Firefox's locator can remain on a pending navigation after the new
+          // document has painted. Require the same screen to be visible now
+          // and prove it reached that state within the original budget.
+          const observed = await page.evaluate(({ previousDocumentId, targetURL }) => {
+            const screen = document.querySelector('.screen[data-screen-kind="home"]');
+            const rect = screen?.getBoundingClientRect();
+            const style = screen && getComputedStyle(screen);
+            return {
+              freshDocument: Boolean(window.__qaHomeDocumentId && window.__qaHomeDocumentId !== previousDocumentId),
+              targetUrl: location.href === targetURL,
+              present: document.querySelectorAll('.screen[data-screen-kind="home"]').length === 1,
+              visible: Boolean(rect?.width && rect?.height && style?.display !== 'none'
+                && style?.visibility !== 'hidden' && style?.visibility !== 'collapse'),
+              authPending: document.documentElement.classList.contains('account-auth-pending'),
+              homeVisibleAt: window.__qaHomeVisibleAt
+            };
+          }, { previousDocumentId, targetURL });
+
+          const verified = observed.freshDocument && observed.targetUrl && observed.present && observed.visible
+            && !observed.authPending && Number.isFinite(observed.homeVisibleAt)
+            && observed.homeVisibleAt <= eligibilityDeadline;
+          if (navigationError || !verified) throw navigationError ?? error;
+          await test.info().attach('home-rendered-before-locator-timeout', {
+            body: JSON.stringify({ ...observed, eligibilityDeadline }),
+            contentType: 'application/json'
+          });
+        }
+      }
     } finally {
       page.off('requestfailed', onRequestFailed);
       page.off('response', onResponse);
-    }
-    if (!verifiedHomeAtTimeout) {
-      await expect(page.locator('.screen[data-screen-kind="home"]'))
-        .toBeVisible({ timeout: readyTimeoutMs });
     }
   } catch (error) {
     error.message += `\nStartup readiness: ${JSON.stringify(await startupReadinessStatus(page,

@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {geometry} from './helpers/eventFriendsPicker.mjs';
+import {openRenderedHome} from './helpers/typographyReadiness.mjs';
 import {installSyntheticSystemText} from './helpers/accessibilityPresentation.mjs';
 const fixture=readFileSync(new URL('./fixtures/eventFriendsPickerBootstrap.js',import.meta.url),'utf8'),evidence=new WeakMap();
 test.use({serviceWorkers:'block'});
@@ -22,7 +23,8 @@ test.afterEach(async({page})=>{
  expect(writes).toEqual({profile:0,friends:0,reward:0,invite:0,shared:0,copied:0,finance:0,badMembership:0});
 });
 async function open(page,root=16,query=''){
- await page.goto('/?requests=accepted&reward=inactive'+(root>16?'&dynamic-type-preview='+root:'')+query);
+ const path = '/?requests=accepted&reward=inactive' + (root > 16 ? '&dynamic-type-preview=' + root : '') + query;
+ await openRenderedHome(page, { path });
  await page.locator('[data-action="open-event"][data-event-id="friend-weekend"]').click();
  await page.locator('[data-action="open-event-participant-add"][data-event-id="friend-weekend"]').click();
  await page.locator('.event-participant-add-route-modal [data-participant-view="friends"]').click();
