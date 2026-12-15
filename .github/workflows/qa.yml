@@ -57,7 +57,7 @@ jobs:
           retention-days: 14
 
   mobile:
-    needs: unit
+    needs: [unit, ios-native]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -174,7 +174,7 @@ jobs:
           retention-days: 14
 
   mobile-iphone-webkit-shard-1:
-    needs: unit
+    needs: [unit, ios-native]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -230,7 +230,7 @@ jobs:
           retention-days: 7
 
   mobile-iphone-webkit-shard-2:
-    needs: unit
+    needs: [unit, ios-native]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -339,7 +339,7 @@ jobs:
           node scripts/qa/verify-large-text-shards.mjs --shard-count 8 inventory shards
 
   mobile-iphone-large-text-shard-1:
-    needs: unit
+    needs: [unit, ios-native]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -405,7 +405,7 @@ jobs:
           retention-days: 7
 
   mobile-iphone-large-text-shard-2:
-    needs: unit
+    needs: [unit, ios-native]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -514,7 +514,7 @@ jobs:
           node scripts/qa/verify-large-text-shards.mjs --shard-count 8 inventory shards
 
   cross-platform-shard-1:
-    needs: unit
+    needs: [unit, ios-native]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -570,7 +570,7 @@ jobs:
           retention-days: 14
 
   cross-platform-shard-2:
-    needs: unit
+    needs: [unit, ios-native]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
