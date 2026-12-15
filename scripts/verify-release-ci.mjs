@@ -29,15 +29,43 @@ for (let page = 1; page <= 10; page++) {
 }
 const candidates = all.filter(run => REQUIRED_RELEASE_WORKFLOWS.some(file => run.path?.split("@")[0].endsWith(`/`+file)));
 const jobsByRun = {};
+const jobsPerPage = 25;
+const maxJobsPerRun = 1_000;
 for (const run of candidates) {
-  const jobs=[];
-  for (let page=1;page<=10;page++) {
-    const result=await get(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100&page=${page}`);
-    jobs.push(...result.jobs);
-    if(result.jobs.length<100)break;
-    if(page===10)throw new Error("Job pagination limit; refusing partial verification");
+  const latestByName = new Map();
+  const knownIds = new Set();
+  if (!Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 || run.run_attempt > 10) {
+    throw new Error("Invalid or unsupported number of CI attempts");
   }
-  jobsByRun[run.id]=jobs;
+  // A retry can execute only the cancelled job and its dependents. Keep the newest
+  // execution of each distinct job name within this run and this source.
+  for (let attempt = 1; attempt <= run.run_attempt; attempt++) {
+    const namesInAttempt = new Set();
+    let totalJobs;
+    let jobsRead = 0;
+    for (let page = 1; page <= maxJobsPerRun / jobsPerPage; page++) {
+      const result = await get(`actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=${jobsPerPage}&page=${page}`);
+      totalJobs ??= result.total_count;
+      if (!Number.isSafeInteger(totalJobs) || totalJobs < 0 || totalJobs > maxJobsPerRun ||
+          result.total_count !== totalJobs || !Array.isArray(result.jobs) ||
+          result.jobs.length !== Math.min(jobsPerPage, totalJobs - jobsRead)) {
+        throw new Error("Inconsistent CI job pagination; refusing partial verification");
+      }
+      for (const job of result.jobs) {
+        if (!Number.isSafeInteger(job?.id) || job.id < 1 || knownIds.has(job.id) ||
+            typeof job.name !== "string" || !job.name || namesInAttempt.has(job.name) ||
+            job.run_id !== run.id || job.head_sha !== source) {
+          throw new Error("Invalid, duplicate or mismatched CI job result");
+        }
+        knownIds.add(job.id);
+        namesInAttempt.add(job.name);
+        latestByName.set(job.name, job);
+      }
+      jobsRead += result.jobs.length;
+      if (jobsRead === totalJobs) break;
+    }
+  }
+  jobsByRun[run.id] = [...latestByName.values()];
 }
 const verdict=evaluateReleaseCi({source,repository,runs:all,jobsByRun,candidateBranch});
 await writeFile("release-ci-receipt.json",JSON.stringify(verdict,null,2)+"\n");
