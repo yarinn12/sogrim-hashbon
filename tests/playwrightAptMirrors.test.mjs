@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync,readdirSync} from 'node:fs';
+import {existsSync,mkdtempSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {PATHS,PRIORITIES,prepareMirrorPriorities,main} from '../scripts/qa/prepare-playwright-apt-mirrors.mjs';
 
 const ROUTE='mirror+file:'+PATHS.mirrors;
@@ -278,7 +281,7 @@ test('each Ubuntu Playwright install in qa is immediately preceded by the guarde
  const hooked=[];
  for(const part of workflow.split(/(?=^  [a-z][a-z0-9-]*:\n)/m)){
   const name=/^  ([a-z][a-z0-9-]*):/.exec(part)?.[1];if(!name)continue;
-  const installs=[...part.matchAll(/        run: npx playwright install --with-deps [^\n]+/g)];
+  const installs=[...part.matchAll(/        run: bash scripts\/qa\/install-playwright-browsers\.sh [^\n]+/g)];
   const prepares=[...part.matchAll(/scripts\/qa\/prepare-playwright-apt-mirrors\.mjs --github-hosted-ubuntu24/g)];
   assert.equal(prepares.length,installs.length,name);
   if(installs.length){
@@ -296,8 +299,45 @@ test('font provenance guards the same Ubuntu24 dependency installation before br
  const hook='scripts/qa/prepare-playwright-apt-mirrors.mjs --github-hosted-ubuntu24';
  assert.equal(workflow.split(hook).length-1,1,'Font installation must use the guarded existing mirrors');
  assert.match(workflow,/runs-on: ubuntu-24\.04/);
- const before=workflow.indexOf(hook),install=workflow.indexOf('run: npx playwright install --with-deps chromium firefox webkit');
+ const before=workflow.indexOf(hook),install=workflow.indexOf('run: bash scripts/qa/install-playwright-browsers.sh chromium firefox webkit');
  assert.ok(before>=0&&install>before);
  assert.equal((workflow.slice(before,install).match(/      - name:/g)??[]).length,1);
  assert.match(workflow.slice(0,install),/sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS,RUNNER_ARCH,RUNNER_ENVIRONMENT/);
+});
+
+test('isolates Playwright APT installation from unrelated feeds and cleans up on exit', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'playwright-apt-install-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, 'bin'));
+  const script = readFileSync(new URL('../scripts/qa/install-playwright-browsers.sh', import.meta.url));
+  writeFileSync(join(cwd, 'install.sh'), script);
+  writeFileSync(join(cwd, 'bin', 'sudo'), `#!/usr/bin/env bash
+case "$1" in
+  mktemp) test "$2" = '/etc/apt/apt.conf.d/99-sogrim-playwright.XXXXXXXX.conf' || exit 20
+          touch ./apt.conf; echo ./apt.conf ;;
+  tee) test "$2" = './apt.conf' || exit 21; cat > "$2" ;;
+  rm) test "$2" = '--' && test "$3" = './apt.conf' || exit 22; rm -- "$3" ;;
+  *) exit 23 ;;
+esac
+`, { mode: 0o755 });
+  writeFileSync(join(cwd, 'bin', 'npx'), `#!/usr/bin/env bash
+test "$*" = 'playwright install --with-deps chromium webkit' || exit 24
+grep -Fx 'Dir::Etc::sourcelist "sources.list.d/ubuntu.sources";' ./apt.conf >/dev/null || exit 100
+grep -Fx 'Dir::Etc::sourceparts "-";' ./apt.conf >/dev/null || exit 100
+exit "$INSTALL_RESULT"
+`, { mode: 0o755 });
+  const bash = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : '/bin/bash';
+  const run = (runner, code = 0) => spawnSync(bash,
+    ['-c', 'export PATH="$PWD/bin:$PATH"; bash ./install.sh chromium webkit'],
+    { cwd, env: { ...process.env, ...runner, INSTALL_RESULT: String(code), MSYS2_ARG_CONV_EXCL: '*' }, encoding: 'utf8' });
+  const unscoped = spawnSync(bash,
+    ['-c', 'export PATH="$PWD/bin:$PATH"; npx playwright install --with-deps chromium webkit'],
+    { cwd, env: { ...process.env, ...hosted, INSTALL_RESULT: '0' }, encoding: 'utf8' });
+  assert.equal(unscoped.status, 100, unscoped.stderr);
+  assert.equal(run({ ...hosted, RUNNER_ENVIRONMENT: 'self-hosted' }).status, 1);
+  const installed = run(hosted);
+  assert.equal(installed.status, 0, installed.stderr);
+  assert.equal(existsSync(join(cwd, 'apt.conf')), false);
+  assert.equal(run(hosted, 100).status, 100);
+  assert.equal(existsSync(join(cwd, 'apt.conf')), false);
 });

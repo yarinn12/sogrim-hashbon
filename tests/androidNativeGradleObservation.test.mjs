@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,readdirSync,rmSync,statSync} from 'node:fs';import {join} from 'node:path';import {tmpdir} from 'node:os';import {spawnSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
-import {observeGradleBuild} from '../scripts/qa/android-native-isolated/observe-gradle-build.mjs';
+import {observeGradleBuild,observeGradleWithMavenRetry} from '../scripts/qa/android-native-isolated/observe-gradle-build.mjs';
 const source='2b45ad17b73607f8048a3d958a45b23616aee19c',cli=fileURLToPath(new URL('../scripts/qa/android-native-isolated/observe-gradle-build.mjs',import.meta.url)),url='https://repo.maven.apache.org/maven2/com/google/errorprone/error_prone_annotations/2.3.1/error_prone_annotations-2.3.1.pom';
 function fixture(t,{lines=[],exit=37,large=false,many=false,infoOnly=false}={}){
  const cwd=mkdtempSync(join(tmpdir(),'native-gradle-observer-'));t.after(()=>rmSync(cwd,{recursive:true,force:true}));const output=join(cwd,'artifacts/android-native-isolated/gradle-build-observation'),calls=join(cwd,'invocations.jsonl'),fake=join(cwd,'fake-gradle.mjs');
@@ -32,4 +32,29 @@ test('actual workflow build boundary uses the observer, preserves one assembleDe
  else {assert.ok(helper>=0);command=workflow.slice(helper,workflow.indexOf('          python3 scripts/qa/android-native-isolated/audit-apk.py',helper)).split(/\r?\n/).map(x=>x.replace(/^          /,'')).join('\n').replace('node scripts/qa/android-native-isolated/observe-gradle-build.mjs',`"${process.execPath.replaceAll('\\','/')}" "${cli.replaceAll('\\','/')}"`).replace('bash ./gradlew',`"${process.execPath.replaceAll('\\','/')}" "${f.fake.replaceAll('\\','/')}"`);}
  mkdirSync(join(f.cwd,'artifacts/android-native-isolated'),{recursive:true});const bash=process.platform==='win32'?'C:/Program Files/Git/bin/bash.exe':'/bin/bash',result=spawnSync(bash,['-c',command],{cwd:f.cwd,env:{...process.env,ANDROID_QA_SOURCE:source,ANDROID_USER_HOME:f.cwd},encoding:'utf8',timeout:5000,windowsHide:true});assert.equal(result.error,undefined);assert.equal(result.status,37);assert.equal(readFileSync(f.calls,'utf8').trim().split('\n').length,1);
  assert.ok(readdirSync(join(f.cwd,'artifacts/android-native-isolated')).includes('gradle-build-observation'),'Actual old boundary lacks bounded structured HTTP diagnostics');const r=f.stored();assert.ok(r.events.some(e=>e.url===url&&e.httpStatus===503));assert.equal(r.exitCode,37);assert.equal(r.nativeAcceptance,false);assert.ok(!result.stdout.includes('Service Unavailable'));
+});
+
+test('retries an observed Maven Central 429 once and preserves both reports', async t => {
+  const f = fixture(t);
+  const throttle = `Could not GET '${url}'. Received status code 429 from server: Too Many Requests`;
+  writeFileSync(f.fake, `
+    import { existsSync, writeFileSync } from 'node:fs';
+    const marker = ${JSON.stringify(f.calls)};
+    if (!existsSync(marker)) {
+      writeFileSync(marker, 'first');
+      console.error(${JSON.stringify(throttle)});
+      process.exitCode = 1;
+    }
+  `);
+  const waits = [];
+  const report = await observeGradleWithMavenRetry(
+    { command: process.execPath, args: [f.fake], cwd: f.cwd, output: f.output, source },
+    async milliseconds => { waits.push(milliseconds); }
+  );
+  assert.deepEqual(waits, [45_000]);
+  assert.equal(f.stored().exitCode, 1);
+  assert.equal(report.exitCode, 0);
+  assert.equal(report.buildSucceeded, true);
+  assert.equal(report.nativeAcceptance, false);
+  assert.equal(JSON.parse(readFileSync(join(f.output, 'retry', 'gradle-build.json'), 'utf8')).exitCode, 0);
 });

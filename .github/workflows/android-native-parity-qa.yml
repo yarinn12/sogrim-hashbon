@@ -128,7 +128,7 @@ jobs:
           node scripts/qa/android-native-isolated/prepare-fixture.mjs
           npx cap copy android > artifacts/android-native-isolated/cap-copy.log 2>&1
           node scripts/qa/android-native-isolated/observe-gradle-build.mjs \
-            --cwd android --output artifacts/android-native-isolated/gradle-build-observation --source "$ANDROID_QA_SOURCE" \
+            --retry-maven-throttle-once --cwd android --output artifacts/android-native-isolated/gradle-build-observation --source "$ANDROID_QA_SOURCE" \
             -- bash ./gradlew assembleDebug --no-daemon --max-workers=2 "-Duser.home=$ANDROID_USER_HOME" '-Dorg.gradle.jvmargs=-Xmx1536m'
           python3 scripts/qa/android-native-isolated/audit-apk.py "$PWD" "$ANDROID_QA_SOURCE"
           "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk > artifacts/android-native-isolated/apk-badging.txt

@@ -3,6 +3,7 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {constants} from 'node:os';
+import {setTimeout as delay} from 'node:timers/promises';
 
 // Public coordinates from the actual QA430 classpath resolution failure plus
 // the two declared build plugins. Never infer that arbitrary GAVs/paths are public.
@@ -67,9 +68,23 @@ export async function observeGradleBuild({command,args=[],cwd,output,source}){
   try{mkdirSync(output,{recursive:true});const text=JSON.stringify(report)+'\n';if(Buffer.byteLength(text)>maxArtifactBytes)throw Error('Artifact cap');writeFileSync(join(output,'gradle-build.json'),text,{flag:'wx',mode:0o600});report.diagnosticSaved=true;}catch{report.diagnosticSaved=false;}
   return report;
 }
+
+export async function observeGradleWithMavenRetry(options, wait = delay) {
+  const first = await observeGradleBuild(options);
+  const rateLimited = first.events.some(event =>
+    event.statusBasis === 'Gradle exception status log' &&
+    event.httpStatus === 429 && event.url?.startsWith('https://repo.maven.apache.org/maven2/'));
+  if (first.buildSucceeded || first.signal || !first.diagnosticSaved || !rateLimited) return first;
+
+  console.log('Maven Central rate limited the debug build; retrying once after 45 seconds.');
+  await wait(45_000);
+  return observeGradleBuild({ ...options, output: join(options.output, 'retry') });
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   try{const split=process.argv.indexOf('--'),opts=process.argv.slice(2,split),get=key=>opts.indexOf(key)<0?undefined:opts[opts.indexOf(key)+1];if(split<0)throw Error('Require build command');
-    const report=await observeGradleBuild({command:process.argv[split+1],args:process.argv.slice(split+2),cwd:get('--cwd'),output:get('--output'),source:get('--source')});
+    const build=opts.includes('--retry-maven-throttle-once')?observeGradleWithMavenRetry:observeGradleBuild;
+    const report=await build({command:process.argv[split+1],args:process.argv.slice(split+2),cwd:get('--cwd'),output:get('--output'),source:get('--source')});
     console.log(JSON.stringify({source:report.source,exitCode:report.exitCode,signal:report.signal,buildSucceeded:report.buildSucceeded,diagnosticSaved:report.diagnosticSaved,diagnosticComplete:report.coverage.diagnosticComplete,nativeAcceptance:false}));
     process.exitCode=report.exitCode!==null?report.exitCode:report.signal?128+(constants.signals[report.signal]||0):1;
   }catch{console.error('Gradle observation could not start; no build result available');process.exitCode=1;}

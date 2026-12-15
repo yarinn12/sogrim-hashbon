@@ -91,7 +91,7 @@ jobs:
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS,RUNNER_ARCH,RUNNER_ENVIRONMENT \
             "$(command -v node)" scripts/qa/prepare-playwright-apt-mirrors.mjs --github-hosted-ubuntu24
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: bash scripts/qa/install-playwright-browsers.sh chromium webkit
       - name: Run complete mobile source shard
         run: |
           PLAYWRIGHT_JSON_OUTPUT_FILE="$PWD/qa-mobile-shard/results.json" \
@@ -208,7 +208,7 @@ jobs:
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS,RUNNER_ARCH,RUNNER_ENVIRONMENT \
             "$(command -v node)" scripts/qa/prepare-playwright-apt-mirrors.mjs --github-hosted-ubuntu24
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: bash scripts/qa/install-playwright-browsers.sh chromium webkit
       - name: Run first half of iPhone WebKit QA
         run: |
           mkdir -p qa-iphone-webkit-shard
@@ -264,7 +264,7 @@ jobs:
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS,RUNNER_ARCH,RUNNER_ENVIRONMENT \
             "$(command -v node)" scripts/qa/prepare-playwright-apt-mirrors.mjs --github-hosted-ubuntu24
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: bash scripts/qa/install-playwright-browsers.sh chromium webkit
       - name: Run second half of iPhone WebKit QA
         run: |
           mkdir -p qa-iphone-webkit-shard
@@ -373,7 +373,7 @@ jobs:
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS,RUNNER_ARCH,RUNNER_ENVIRONMENT \
             "$(command -v node)" scripts/qa/prepare-playwright-apt-mirrors.mjs --github-hosted-ubuntu24
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: bash scripts/qa/install-playwright-browsers.sh chromium webkit
       - name: Require whole phone actions at maximum preview and iOS accessibility size
         if: ${{ matrix.shard == 1 }}
         run: |
@@ -439,7 +439,7 @@ jobs:
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS,RUNNER_ARCH,RUNNER_ENVIRONMENT \
             "$(command -v node)" scripts/qa/prepare-playwright-apt-mirrors.mjs --github-hosted-ubuntu24
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: bash scripts/qa/install-playwright-browsers.sh chromium webkit
       - name: Run second half of iPhone large text QA
         run: |
           mkdir -p qa-large-text-shard
@@ -549,7 +549,7 @@ jobs:
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS,RUNNER_ARCH,RUNNER_ENVIRONMENT \
             "$(command -v node)" scripts/qa/prepare-playwright-apt-mirrors.mjs --github-hosted-ubuntu24
       - name: Install desktop comparison engines
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: bash scripts/qa/install-playwright-browsers.sh chromium firefox webkit
       - name: Run first half of cross-platform QA
         timeout-minutes: 30
         run: |
@@ -606,7 +606,7 @@ jobs:
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS,RUNNER_ARCH,RUNNER_ENVIRONMENT \
             "$(command -v node)" scripts/qa/prepare-playwright-apt-mirrors.mjs --github-hosted-ubuntu24
       - name: Install desktop comparison engines
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: bash scripts/qa/install-playwright-browsers.sh chromium firefox webkit
       - name: Run second half of cross-platform QA
         timeout-minutes: 30
         run: |
@@ -714,7 +714,7 @@ jobs:
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_OS,RUNNER_ARCH,RUNNER_ENVIRONMENT \
             "$(command -v node)" scripts/qa/prepare-playwright-apt-mirrors.mjs --github-hosted-ubuntu24
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: bash scripts/qa/install-playwright-browsers.sh chromium webkit
       - name: Verify independent-user synchronization
         run: npm run qa:sync
       - name: Upload synchronization diagnostics
