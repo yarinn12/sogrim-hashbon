@@ -167,7 +167,8 @@ test(`${["personal-old-rejected", "five-old-rejected", "six-old-rejected"].inclu
       expect(automatic.blocked).toBe(true);
       expect(deniedWrites).toBe(originalDenied, "a fresh document cannot replay known denied writes");
       await notice.locator("[data-sync-event-details] > summary").click();
-      await notice.locator("[data-sync-retry]").click();
+      const retry = notice.locator("[data-sync-retry]");
+      await retry.click();
       await expect.poll(() => deniedWrites).toBe(originalDenied + pendingCount);
       await expect(disclosure).toHaveAttribute("open", "");
       await expect(notice.locator("[data-sync-event-details]")).toHaveAttribute("open", "");
@@ -175,8 +176,20 @@ test(`${["personal-old-rejected", "five-old-rejected", "six-old-rejected"].inclu
       await expect(page.locator("[data-sync-account-summary]:visible")).toHaveCount(1);
       const geometry = await notice.evaluate(element => ({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth,
         rootSize: getComputedStyle(document.documentElement).fontSize }));
-      expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth + 1);
       await testInfo.attach("pending-status-layout", { body: JSON.stringify(geometry), contentType: "application/json" });
+      expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth + 1);
+
+      await page.keyboard.press("Tab");
+      await retry.focus();
+      const focus = await retry.evaluate(button => {
+        const style = getComputedStyle(button);
+        return { visible: button.matches(":focus-visible"), outlineStyle: style.outlineStyle,
+          width: Number.parseFloat(style.outlineWidth), offset: Number.parseFloat(style.outlineOffset) };
+      });
+      expect(focus.visible).toBe(true);
+      expect(focus.outlineStyle).not.toBe("none");
+      expect(focus.width).toBeGreaterThan(0);
+      expect(focus.offset + focus.width).toBeLessThanOrEqual(0);
       await page.screenshot({ path: testInfo.outputPath(`${pendingCount}-pending-events-explained.png`), fullPage: true });
     }
     await page.locator('[data-action="new-event"]').first().click();

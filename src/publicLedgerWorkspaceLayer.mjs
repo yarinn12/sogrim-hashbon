@@ -23595,15 +23595,16 @@ html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-context [da
  color:var(--ledger-ink)!important;font-size:.9375rem!important;font-weight:600!important;line-height:1.5!important;text-decoration:none!important;list-style:none!important;
 }
 html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-context summary::-webkit-details-marker {display:none!important;}
-html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-chevron {display:grid!important;place-items:center!important;flex:0 0 24px!important;width:24px!important;height:24px!important;transform:rotate(-90deg)!important;color:var(--ledger-muted)!important;}
+/* The rotated chevron must stay inside the disclosure when it reaches its inline edge. */
+html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-chevron {display:grid!important;place-items:center!important;flex:0 0 24px!important;width:24px!important;height:24px!important;transform:rotate(-90deg)!important;transition:none!important;color:var(--ledger-muted)!important;}
 html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-chevron svg {width:20px!important;height:20px!important;}
 html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-context [data-sync-pending-notice][open]>.sync-pending-toggle .sync-pending-chevron,
 html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-context [data-sync-event-details][open]>summary .sync-pending-chevron {transform:rotate(90deg)!important;}
 html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-context ul {display:grid!important;gap:12px!important;min-width:0!important;margin:8px 0 0!important;padding:0!important;list-style:none!important;}
 html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-context li {display:block!important;min-width:0!important;padding:12px 0!important;border-top:1px solid var(--ledger-line)!important;font-size:.8125rem!important;line-height:1.6!important;}
 html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-context [data-action="open-event"] {box-sizing:border-box!important;display:block!important;min-width:0!important;width:100%!important;min-height:44px!important;height:auto!important;margin:0!important;padding:8px 0!important;color:var(--ledger-ink)!important;font-size:.875rem!important;font-weight:600!important;line-height:1.5!important;text-align:start!important;text-decoration:none!important;white-space:normal!important;word-break:normal!important;overflow-wrap:anywhere!important;}
-html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-context :is(button,summary):focus-visible,
 html.design-coherence-v1.ledger-workspace-v1 body #app .sync-inline-route button:focus-visible {outline:2px solid var(--app-brand)!important;outline-offset:3px!important;}
+html.design-coherence-v1.ledger-workspace-v1 body #app .sync-pending-context :is(button,summary):focus-visible {outline:2px solid var(--app-brand)!important;outline-offset:-3px!important;}
 
   /* Approved settings overview: shared hero, flat rows, scalable type, one scroll owner. */
 html.design-coherence-v1.ledger-workspace-v1 body #app .event-modal.event-settings-modal.settings-overview-screen{display:block!important;min-width:0!important;padding:0 16px 28px!important;overflow:hidden auto!important;scroll-padding-block:12px!important;outline:none!important;border:0!important;box-shadow:none!important;}
