@@ -3,6 +3,7 @@
   "version": 2,
   "git": {
     "deploymentEnabled": {
+      "codex/testflight-ipad-push-solo-20261219": false,
       "codex/test-459-20261123": false,
       "codex/unified-test-candidate-20261117": false,
       "codex/qa523-startup-entry-20261113": false,
