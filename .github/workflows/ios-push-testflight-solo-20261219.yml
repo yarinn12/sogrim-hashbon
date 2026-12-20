@@ -13,7 +13,7 @@ jobs:
     if: >-
       github.repository == 'yarinn12/sogrim-hashbon' &&
       github.ref == 'refs/heads/codex/testflight-ipad-push-solo-20261219' &&
-      github.event.before == '64241eee0189ab8771b1e01e11d94169e667e7f8' && !github.event.deleted && !github.event.forced &&
+      github.event.before == 'ff41dad062394d8517b162041e0c7d2a5c8e532b' && !github.event.deleted && !github.event.forced &&
       github.run_attempt == 1
     runs-on: macos-26-intel
     timeout-minutes: 65
@@ -26,7 +26,7 @@ jobs:
         working-directory: app
     env:
       PUBLIC_BASE: f783b5ca65a21982376ddb50b403b556272bd284
-      EXPECTED_TREE: e16cb2b71691577afa40d6c829a050a2c732a52d
+      EXPECTED_TREE: 7fa9d05d20a8d59a408ac263e312cdbbd16f1265
       PARITY_TOOLS_COMMIT: afa93d0610f449945544e171275298937972b7e1
       ANDROID_WEB_CONTENT_SHA256: d7c24229a5c752498ebb9b1fb11c5cff63061ca64d93c9b60b8f81fbe0298691
       EXPECTED_ANDROID_BOOTSTRAP_BUILD: '198'
@@ -240,6 +240,7 @@ jobs:
               ('profile', r'provisioning profile|no profiles for|requires a development team|code signing is required'),
               ('entitlements', r'entitlement|aps-environment'),
               ('missing-module', r'no such module|missing required module|could not build (?:objective-c )?module'),
+              ('swift-conformance', r'does not conform to protocol|non.matching type'),
               ('swift-type', r'cannot find.*in scope|has no member|cannot convert value|cannot assign value|incorrect argument label|ambiguous use|no exact matches|is unavailable'),
               ('swift-isolation', r'main actor|sendable|actor.isolated|data race|concurrency'),
               ('linker', r'undefined symbols|duplicate symbol|linker command failed|framework not found'),
