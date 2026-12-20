@@ -13,7 +13,7 @@ jobs:
     if: >-
       github.repository == 'yarinn12/sogrim-hashbon' &&
       github.ref == 'refs/heads/codex/testflight-ipad-push-solo-20261219' &&
-      github.event.created && !github.event.deleted && !github.event.forced &&
+      github.event.before == '64241eee0189ab8771b1e01e11d94169e667e7f8' && !github.event.deleted && !github.event.forced &&
       github.run_attempt == 1
     runs-on: macos-26-intel
     timeout-minutes: 65
@@ -222,18 +222,60 @@ jobs:
         run: |
           mkdir -p build/ios
           log="$RUNNER_TEMP/push-pilot/xcode.log"
+          report_xcode_failure() {
+            python3 - "$log" "$1" <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import re
+          import sys
+
+          phases = {'resolve', 'archive', 'export', 'artifact-audit'}
+          phase = sys.argv[2]
+          if phase not in phases:
+              raise SystemExit('Unknown Xcode diagnostic phase')
+          vocab = [
+              ('disk-space', r'no space left on device|not enough disk space|disk quota exceeded'),
+              ('resource-limit', r'out of memory|killed: 9|command terminated due to signal'),
+              ('certificate', r'no signing certificate|missing.*signing certificate|certificate.*(?:revoked|expired)|errsecinternalcomponent|unable to build chain'),
+              ('profile', r'provisioning profile|no profiles for|requires a development team|code signing is required'),
+              ('entitlements', r'entitlement|aps-environment'),
+              ('missing-module', r'no such module|missing required module|could not build (?:objective-c )?module'),
+              ('swift-type', r'cannot find.*in scope|has no member|cannot convert value|cannot assign value|incorrect argument label|ambiguous use|no exact matches|is unavailable'),
+              ('swift-isolation', r'main actor|sendable|actor.isolated|data race|concurrency'),
+              ('linker', r'undefined symbols|duplicate symbol|linker command failed|framework not found'),
+              ('package', r'could not resolve package|package resolution failed|package graph|failed to clone repository|package.resolved'),
+              ('resource', r'multiple commands produce|build input file cannot be found|resource.*not found|failed to copy'),
+              ('xcode-destination', r'unable to find a destination|unsupported sdk|sdk .* cannot be located'),
+          ]
+          position = re.compile(r'(?:^|[/\\])(AppDelegate\.swift|ViewController\.swift|App\.entitlements):([0-9]{1,5}):([0-9]{1,4}):')
+          counts = Counter()
+          for line in Path(sys.argv[1]).read_text(encoding='utf-8', errors='replace').splitlines():
+              line = line[:4096]
+              if not re.search(r'(?:^|\b)(?:fatal\s+)?error:|\*\* ARCHIVE FAILED \*\*|No space left on device', line, re.I):
+                  continue
+              kind = next((label for label, pattern in vocab if re.search(pattern, line, re.I)), 'uncategorized')
+              source = position.search(line)
+              location = ':'.join(source.groups()) if source else '-'
+              counts[(kind, location)] += 1
+          print(f'Xcode phase failed: {phase}')
+          for (kind, location), count in counts.most_common(12):
+              print(f'Diagnostic category: {kind}; location: {location}; count: {count}')
+          if not counts:
+              print('No classified diagnostic was present in the command log.')
+          PY
+          }
           xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App > "$log" 2>&1 \
-            || { echo 'Swift package resolution failed.'; exit 1; }
+            || { report_xcode_failure resolve; exit 1; }
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath build/ios/SogrimHashbon.xcarchive archive >> "$log" 2>&1 \
-            || { echo 'Native archive failed.'; exit 1; }
+            || { report_xcode_failure archive; exit 1; }
           xcodebuild -exportArchive -archivePath build/ios/SogrimHashbon.xcarchive \
             -exportOptionsPlist ios/ExportOptions.generated.plist -exportPath build/ios/export >> "$log" 2>&1 \
-            || { echo 'TestFlight internal export failed.'; exit 1; }
+            || { report_xcode_failure export; exit 1; }
           ipa="$(find build/ios/export -maxdepth 1 -name '*.ipa' -print)"
           test -f "$ipa"
           cp "$ipa" build/ios/SogrimHashbon.ipa
-          npm run qa:ios:artifact >> "$log" 2>&1 || { echo 'Signed IPA verification failed.'; exit 1; }
+          npm run qa:ios:artifact >> "$log" 2>&1 || { report_xcode_failure artifact-audit; exit 1; }
           python3 - "$RUNNER_TEMP/push-pilot/approved.mobileprovision" <<'PY'
           import pathlib
           import sys
